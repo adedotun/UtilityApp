@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts } from 'pdf-lib'
-import { pdfjsLib } from '../../../lib/pdfjs'
+import { pdfDocParams, pdfjsLib } from '../../../lib/pdfjs'
 import { pageTextFromItems } from '../pdf-to-text/process'
 import { flattenPdf } from '../flatten-pdf/process'
 import { toDrawableText, type OcrPageResult, type RenderedPage } from '../ocr-pdf/process'
@@ -61,7 +61,7 @@ export async function pagesLackingText(buffer: ArrayBuffer): Promise<{ pageCount
   resolveWorkerForNode()
   let doc
   try {
-    doc = await pdfjsLib.getDocument({ data: new Uint8Array(buffer.slice(0)) }).promise
+    doc = await pdfjsLib.getDocument(pdfDocParams(buffer)).promise
   } catch {
     throw new Error('This file could not be read as a PDF. It may be damaged or password protected.')
   }

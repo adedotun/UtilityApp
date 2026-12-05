@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig, type Plugin } from 'vite'
-import { copyFileSync, createReadStream, existsSync, mkdirSync } from 'node:fs'
+import { copyFileSync, cpSync, createReadStream, existsSync, mkdirSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -53,12 +53,47 @@ function ocrAssetsPlugin(): Plugin {
   }
 }
 
+const pdfjsDir = join(rootDir, 'node_modules/pdfjs-dist')
+
+/**
+ * PDF.js loads its CMap tables and standard-font files from directories at
+ * runtime to render PDFs whose fonts are not embedded (see src/lib/pdfjs.ts).
+ * Like the OCR assets, both directories are served from the app's own
+ * node_modules in dev and copied into dist at build time, so /cmaps and
+ * /standard_fonts are always same-origin, local files — never a CDN.
+ */
+function pdfjsAssetsPlugin(): Plugin {
+  let outDir = join(rootDir, 'dist')
+  const serveFrom = (dir: string) => (req: { url?: string }, res: { setHeader: (k: string, v: string) => void }, next: () => void) => {
+    const name = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\/+/, '')
+    const file = join(dir, name)
+    if (!name || !file.startsWith(dir) || !existsSync(file)) return next()
+    res.setHeader('Content-Type', 'application/octet-stream')
+    createReadStream(file).pipe(res as never)
+  }
+  return {
+    name: 'pdf-tweaks-pdfjs-assets',
+    configResolved(config) {
+      outDir = resolve(rootDir, config.build.outDir)
+    },
+    configureServer(server) {
+      server.middlewares.use('/cmaps', serveFrom(join(pdfjsDir, 'cmaps')) as never)
+      server.middlewares.use('/standard_fonts', serveFrom(join(pdfjsDir, 'standard_fonts')) as never)
+    },
+    closeBundle() {
+      cpSync(join(pdfjsDir, 'cmaps'), join(outDir, 'cmaps'), { recursive: true })
+      cpSync(join(pdfjsDir, 'standard_fonts'), join(outDir, 'standard_fonts'), { recursive: true })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     ocrAssetsPlugin(),
+    pdfjsAssetsPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png'],
@@ -82,12 +117,19 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // PDF engines and the qpdf wasm are large; cache them on first use per tool instead of precaching.
         // The same applies to the OCR assets: tesseract core builds, the worker script and the language data.
-        globIgnores: ['**/pdfjs-*.js', '**/pdf.worker-*.js', '**/qpdf-*.wasm', '**/es-*.js', '**/tess-core/**', '**/tess-data/**', '**/worker.min-*.js', '**/xlsx-*.js', '**/pptxgen.es-*.js', '**/heic2any-*.js', '**/full.esm-*.js', '**/dist-*.js', '**/jsQR-*.js'],
+        globIgnores: ['**/pdfjs-*.js', '**/pdf.worker-*.js', '**/qpdf-*.wasm', '**/es-*.js', '**/tess-core/**', '**/tess-data/**', '**/worker.min-*.js', '**/xlsx-*.js', '**/pptxgen.es-*.js', '**/heic2any-*.js', '**/full.esm-*.js', '**/dist-*.js', '**/jsQR-*.js', '**/cmaps/**', '**/standard_fonts/**'],
         runtimeCaching: [
           {
             urlPattern: /\.(?:wasm)$/,
             handler: 'CacheFirst',
             options: { cacheName: 'pdf-tweaks-wasm', expiration: { maxEntries: 4 } },
+          },
+          {
+            // PDF.js font data (CMaps and standard fonts) is fetched on demand, per document;
+            // cache it on first use so repeat renders and offline use keep working.
+            urlPattern: /\/(?:cmaps|standard_fonts)\//,
+            handler: 'CacheFirst',
+            options: { cacheName: 'pdf-tweaks-pdfjs-fonts', expiration: { maxEntries: 260 } },
           },
           {
             // SheetJS and pptxgenjs are large single-tool chunks (Wave 3a); cache on first use, like the engines above.

@@ -6,7 +6,7 @@ import {
   PDFName,
   PDFString,
 } from 'pdf-lib'
-import { pdfjsLib } from '../../../lib/pdfjs'
+import { pdfDocParams, pdfjsLib } from '../../../lib/pdfjs'
 // @ts-ignore - vite asset url import for the qpdf wasm binary (bundled locally, never a CDN)
 import wasmUrl from '@neslinesli93/qpdf-wasm/dist/qpdf.wasm?url'
 import createModule from '@neslinesli93/qpdf-wasm'
@@ -118,7 +118,7 @@ export async function detectScrubFindings(buffer: ArrayBuffer): Promise<ScrubFin
 
   resolveWorkerForNode()
   try {
-    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer.slice(0)) }).promise
+    const pdf = await pdfjsLib.getDocument(pdfDocParams(buffer)).promise
     const attachments = await pdf.getAttachments().catch(() => null)
     if (attachments) {
       for (const name of Object.keys(attachments)) {

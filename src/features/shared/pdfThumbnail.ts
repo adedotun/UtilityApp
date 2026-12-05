@@ -46,8 +46,8 @@ export const THUMBNAIL_WIDTH = 96
 async function renderFirstPage(buffer: ArrayBuffer): Promise<string | null> {
   // Dynamic import: PDF.js stays in its own lazy chunk, loaded only when a
   // PDF row actually needs a thumbnail — the same pattern the tools use.
-  const { pdfjsLib, renderPage } = await import('../../lib/pdfjs')
-  const task = pdfjsLib.getDocument({ data: new Uint8Array(buffer.slice(0)) })
+  const { pdfDocParams, pdfjsLib, renderPage } = await import('../../lib/pdfjs')
+  const task = pdfjsLib.getDocument(pdfDocParams(buffer))
   const doc = await task.promise
   try {
     const canvas = document.createElement('canvas')

@@ -1,5 +1,5 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, type PDFObject, type PDFPage } from 'pdf-lib'
-import { pdfjsLib } from '../../../lib/pdfjs'
+import { pdfDocParams, pdfjsLib } from '../../../lib/pdfjs'
 import { splitPdfGroups } from '../split-pdf/process'
 
 /**
@@ -73,7 +73,7 @@ export async function readOutline(buffer: ArrayBuffer): Promise<OutlineEntry[] |
   resolveWorkerForNode()
   let doc
   try {
-    doc = await pdfjsLib.getDocument({ data: new Uint8Array(buffer.slice(0)) }).promise
+    doc = await pdfjsLib.getDocument(pdfDocParams(buffer)).promise
   } catch {
     throw new Error('This file could not be read as a PDF. It may be damaged or password protected.')
   }

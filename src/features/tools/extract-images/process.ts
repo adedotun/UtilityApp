@@ -1,4 +1,4 @@
-import { pdfjsLib } from '../../../lib/pdfjs'
+import { pdfDocParams, pdfjsLib } from '../../../lib/pdfjs'
 
 /**
  * Under Vitest/Node the bundled worker URL is a root relative /node_modules
@@ -162,7 +162,7 @@ export async function extractImages(buffer: ArrayBuffer, onProgress?: (page: num
   resolveWorkerForNode()
   let doc
   try {
-    doc = await pdfjsLib.getDocument({ data: new Uint8Array(buffer.slice(0)) }).promise
+    doc = await pdfjsLib.getDocument(pdfDocParams(buffer)).promise
   } catch {
     throw new Error('This file could not be read as a PDF. It may be damaged or password protected.')
   }

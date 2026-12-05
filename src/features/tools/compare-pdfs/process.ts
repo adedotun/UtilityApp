@@ -1,4 +1,4 @@
-import { pdfjsLib } from '../../../lib/pdfjs'
+import { pdfDocParams, pdfjsLib } from '../../../lib/pdfjs'
 import { pageTextFromItems } from '../pdf-to-text/process'
 
 /**
@@ -20,7 +20,7 @@ export async function extractPageLines(buffer: ArrayBuffer, label: string): Prom
   resolveWorkerForNode()
   let doc
   try {
-    doc = await pdfjsLib.getDocument({ data: new Uint8Array(buffer.slice(0)) }).promise
+    doc = await pdfjsLib.getDocument(pdfDocParams(buffer)).promise
   } catch {
     throw new Error(`${label} could not be read as a PDF. It may be damaged or password protected.`)
   }
