@@ -42,6 +42,38 @@ export async function loadPdfJs(data: ArrayBuffer): Promise<PdfDocProxy> {
   return pdfjsLib.getDocument(pdfDocParams(data)).promise
 }
 
+/**
+ * Renders one page (1-based) to PNG bytes at the given scale, and reports
+ * whether anything visible was drawn. `width`/`height` are the page size in
+ * points (scale 1), so a caller can embed the picture on a same-size page.
+ * `blank` is a sampled pixel check: a page with real content leaves dark
+ * marks, while an empty page — or one whose content this renderer cannot
+ * decode — stays uniformly light.
+ */
+export async function renderPageImage(doc: PdfDocProxy, pageNum: number, scale = 2): Promise<{ png: Uint8Array; width: number; height: number; blank: boolean }> {
+  const page = await doc.getPage(pageNum)
+  const viewport = page.getViewport({ scale })
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.floor(viewport.width)
+  canvas.height = Math.floor(viewport.height)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas is not available in this browser.')
+  await page.render({ canvas, canvasContext: ctx, viewport }).promise
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  let marked = 0
+  let sampled = 0
+  // Every fourth pixel is plenty to tell a drawn page from an empty one.
+  for (let i = 0; i < data.length; i += 16) {
+    sampled++
+    if (data[i + 3] > 16 && (data[i] + data[i + 1] + data[i + 2]) / 3 < 210) marked++
+  }
+  const blank = sampled === 0 || marked / sampled < 0.0004
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'))
+  if (!blob) throw new Error('A page could not be rendered.')
+  const base = page.getViewport({ scale: 1 })
+  return { png: new Uint8Array(await blob.arrayBuffer()), width: base.width, height: base.height, blank }
+}
+
 /** Renders one page (1-based) into the canvas at the given CSS width. Returns the canvas scale used. */
 export async function renderPage(doc: PdfDocProxy, pageNum: number, canvas: HTMLCanvasElement, targetWidth: number): Promise<number> {
   const page = await doc.getPage(pageNum)
