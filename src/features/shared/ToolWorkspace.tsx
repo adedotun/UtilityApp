@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
-import { ArrowLeft, DownloadSimple, FileZip } from '@phosphor-icons/react'
+import { ArrowLeft, DownloadSimple, Eye, FileZip } from '@phosphor-icons/react'
 import { Link } from 'react-router-dom'
 import type { ToolDef } from '../tools/registry'
 import { CATEGORY_LABELS } from '../tools/registry'
 import { baseName, downloadBlob, formatSize } from '../../lib/files'
 import Dropzone from './Dropzone'
 import FileList from './FileList'
+import OutputPreview from './OutputPreview'
+import { previewKindFor } from './preview'
 import { zipBatchResults } from './batch'
 import { useWorkspace, type ProcessOutput, type WorkspaceFile } from './useWorkspace'
 import { useEffect, useState } from 'react'
@@ -40,6 +42,9 @@ export default function ToolWorkspace({ tool, actionLabel, canRun, onProcess, ba
   const recordRecent = usePrefs((s) => s.recordRecent)
   const [outputName, setOutputName] = useState('')
   const [zipping, setZipping] = useState(false)
+  const [preview, setPreview] = useState<{ output: { name: string; blob: Blob }; onDownload: () => void } | null>(null)
+  /** A result can be previewed when the app renders its format (PDF or image); anything else gets no button. */
+  const canPreview = (o: { name: string; blob: Blob }) => previewKindFor({ name: o.name, type: o.blob.type }) !== 'none'
 
   const batchMode = !!batchProcess && ws.files.length > 1
   const batchSuccesses = (ws.batchItems ?? []).filter((i) => i.status === 'done' && i.output).map((i) => i.output!)
@@ -131,6 +136,11 @@ export default function ToolWorkspace({ tool, actionLabel, canRun, onProcess, ba
                     <button type="button" onClick={() => downloadBlob(single.blob, `${outputName || baseName(single.name)}${single.name.slice(single.name.lastIndexOf('.'))}`)} className="button-md inline-flex items-center gap-2 rounded-xl bg-[var(--color-accent)] px-3 py-2 text-white outline-none transition-all duration-300 hover:bg-[var(--color-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] active:scale-[0.98]">
                       <DownloadSimple size={18} aria-hidden /> Download
                     </button>
+                    {canPreview(single) ? (
+                      <button type="button" onClick={() => setPreview({ output: single, onDownload: () => downloadBlob(single.blob, `${outputName || baseName(single.name)}${single.name.slice(single.name.lastIndexOf('.'))}`) })} className="button-md inline-flex items-center gap-2 rounded-xl bg-[var(--color-surface-raised)] px-3 py-2 outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] active:scale-[0.98] dark:bg-[var(--color-dark-panel)]">
+                        <Eye size={18} aria-hidden /> Preview
+                      </button>
+                    ) : null}
                     <button type="button" onClick={ws.reset} className="button-md rounded-xl bg-[var(--color-surface-raised)] px-3 py-2 outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] active:scale-[0.98] dark:bg-[var(--color-dark-panel)]">Process another</button>
                   </div>
                 </>
@@ -140,9 +150,16 @@ export default function ToolWorkspace({ tool, actionLabel, canRun, onProcess, ba
                     {ws.outputs.map((o) => (
                       <li key={o.name} className="flex flex-wrap items-center justify-between gap-3">
                         <span className="body-6">{o.name} · {formatSize(o.blob.size)}</span>
-                        <button type="button" onClick={() => downloadBlob(o.blob, o.name)} className="button-sm inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-2 py-2 text-white outline-none transition-all duration-300 hover:bg-[var(--color-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] active:scale-[0.98]">
-                          <DownloadSimple size={14} aria-hidden /> Download
-                        </button>
+                        <span className="flex gap-2">
+                          {canPreview(o) ? (
+                            <button type="button" onClick={() => setPreview({ output: o, onDownload: () => downloadBlob(o.blob, o.name) })} className="button-sm inline-flex items-center gap-2 rounded-lg bg-[var(--color-surface-raised)] px-2 py-2 outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] active:scale-[0.98] dark:bg-[var(--color-dark-panel)]">
+                              <Eye size={14} aria-hidden /> Preview
+                            </button>
+                          ) : null}
+                          <button type="button" onClick={() => downloadBlob(o.blob, o.name)} className="button-sm inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-2 py-2 text-white outline-none transition-all duration-300 hover:bg-[var(--color-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] active:scale-[0.98]">
+                            <DownloadSimple size={14} aria-hidden /> Download
+                          </button>
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -169,9 +186,16 @@ export default function ToolWorkspace({ tool, actionLabel, canRun, onProcess, ba
                       {item.status === 'error' ? <span role="alert" className="caption-2 block text-[var(--color-danger)]">Could not be processed: {item.error}</span> : null}
                     </span>
                     {item.status === 'done' && item.output ? (
-                      <button type="button" onClick={() => downloadBlob(item.output!.blob, item.output!.name)} className="button-sm inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-2 py-2 text-white outline-none transition-all duration-300 hover:bg-[var(--color-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] active:scale-[0.98]">
-                        <DownloadSimple size={14} aria-hidden /> Download
-                      </button>
+                      <span className="flex gap-2">
+                        {canPreview(item.output) ? (
+                          <button type="button" onClick={() => setPreview({ output: item.output!, onDownload: () => downloadBlob(item.output!.blob, item.output!.name) })} className="button-sm inline-flex items-center gap-2 rounded-lg bg-[var(--color-surface-raised)] px-2 py-2 outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] active:scale-[0.98] dark:bg-[var(--color-dark-panel)]">
+                            <Eye size={14} aria-hidden /> Preview
+                          </button>
+                        ) : null}
+                        <button type="button" onClick={() => downloadBlob(item.output!.blob, item.output!.name)} className="button-sm inline-flex items-center gap-2 rounded-lg bg-[var(--color-accent)] px-2 py-2 text-white outline-none transition-all duration-300 hover:bg-[var(--color-accent-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] active:scale-[0.98]">
+                          <DownloadSimple size={14} aria-hidden /> Download
+                        </button>
+                      </span>
                     ) : null}
                   </li>
                 ))}
@@ -190,6 +214,8 @@ export default function ToolWorkspace({ tool, actionLabel, canRun, onProcess, ba
           ) : null}
         </div>
       </section>
+
+      {preview ? <OutputPreview output={preview.output} onDownload={preview.onDownload} onClose={() => setPreview(null)} /> : null}
     </>
   )
 }
