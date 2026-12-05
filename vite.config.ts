@@ -114,6 +114,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Drop precaches from older versions when a new service worker
+        // activates, so a returning browser cannot keep serving an app
+        // shell whose lazy chunks the newer deploy has removed.
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // PDF engines and the qpdf wasm are large; cache them on first use per tool instead of precaching.
         // The same applies to the OCR assets: tesseract core builds, the worker script and the language data.
