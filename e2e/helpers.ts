@@ -12,7 +12,7 @@ export async function addFiles(page: Page, paths: string[]): Promise<void> {
 }
 
 /**
- * Clicks the Step 3 primary action button (its label names the outcome, e.g. "Merge 2 PDFs").
+ * Clicks the Step 3 primary action button (its label names the outcome, e.g. "Merge 2 files").
  * String labels match exactly: the Dropzone is also a role=button whose name
  * ("Add files for Fill form") would otherwise substring-match labels like "Fill form".
  */

@@ -19,6 +19,10 @@ export const ALPHA = join(FIXTURE_DIR, 'alpha.pdf')
 export const BETA = join(FIXTURE_DIR, 'beta.pdf')
 export const FORM = join(FIXTURE_DIR, 'form.pdf')
 export const SCAN = join(FIXTURE_DIR, 'scan.pdf')
+export const PHOTO = join(FIXTURE_DIR, 'photo.jpg')
+
+/** photo.jpg — a plain JPEG of this width, for the mixed merge test. */
+export const PHOTO_WIDTH = 432
 
 /** alpha.pdf — 3 text pages. */
 export const ALPHA_WIDTHS = [500, 520, 540]
@@ -86,12 +90,22 @@ async function scanPdf(): Promise<Uint8Array> {
   return doc.save()
 }
 
+/** A plain JPEG photo of a distinctive width, for tools that accept images alongside PDFs. */
+function photoJpg(): Uint8Array {
+  const canvas = createCanvas(PHOTO_WIDTH, 288)
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#bb5d2a'
+  ctx.fillRect(0, 0, PHOTO_WIDTH, 288)
+  return new Uint8Array(canvas.toBuffer('image/jpeg'))
+}
+
 export async function generateFixtures(): Promise<void> {
   mkdirSync(FIXTURE_DIR, { recursive: true })
   writeFileSync(ALPHA, await textPdf(ALPHA_WIDTHS, ALPHA_LINES))
   writeFileSync(BETA, await textPdf(BETA_WIDTHS, BETA_LINES))
   writeFileSync(FORM, await formPdf())
   writeFileSync(SCAN, await scanPdf())
+  writeFileSync(PHOTO, photoJpg())
 }
 
 /** Sanity-check the generated fixtures so a broken generator fails the run loudly, not mysteriously inside a spec. */

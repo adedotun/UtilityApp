@@ -18,7 +18,7 @@ test('no request leaves the origin during a merge run', async ({ page, baseURL }
 
   await page.goto('/tools/merge-pdf')
   await addFiles(page, [ALPHA, BETA])
-  await runJob(page, 'Merge 2 PDFs')
+  await runJob(page, 'Merge 2 files')
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible()
 
   // Let anything lazy (analytics beacons, late fetches) have its chance to fire.
