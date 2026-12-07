@@ -4,10 +4,13 @@ import { Link } from 'react-router-dom'
 import type { ToolDef } from '../tools/registry'
 import { CATEGORY_LABELS } from '../tools/registry'
 import { baseName, downloadBlob, formatSize } from '../../lib/files'
+import ContinueWith from './ContinueWith'
 import Dropzone from './Dropzone'
 import FileList from './FileList'
 import OutputPreview from './OutputPreview'
+import { takeHandoff } from './handoff'
 import { previewKindFor } from './preview'
+import { toast } from '../../lib/toast'
 import { zipBatchResults } from './batch'
 import { useWorkspace, type ProcessOutput, type WorkspaceFile } from './useWorkspace'
 import { useEffect, useState } from 'react'
@@ -59,6 +62,18 @@ export default function ToolWorkspace({ tool, actionLabel, canRun, onProcess, ba
   }
 
   useEffect(() => { recordRecent(tool.slug) }, [tool.slug, recordRecent])
+
+  // Pick up a file carried over from another tool's result ("Continue with
+  // this file"). The handoff is addressed by slug and cleared on pickup, so
+  // this delivers at most once per navigation.
+  const { addFiles } = ws
+  useEffect(() => {
+    const handoff = takeHandoff(tool.slug)
+    if (handoff) {
+      void addFiles([handoff.file])
+      toast.info(`${handoff.file.name} was brought in from ${handoff.fromName}.`)
+    }
+  }, [tool.slug, addFiles])
   useEffect(() => {
     document.title = `${tool.name} — FileTweaks`
     const meta = document.querySelector('meta[name="description"]')
@@ -143,6 +158,11 @@ export default function ToolWorkspace({ tool, actionLabel, canRun, onProcess, ba
                     ) : null}
                     <button type="button" onClick={ws.reset} className="button-md rounded-xl bg-[var(--color-surface-raised)] px-3 py-2 outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] active:scale-[0.98] dark:bg-[var(--color-dark-panel)]">Process another</button>
                   </div>
+                  <ContinueWith
+                    output={{ name: `${outputName || baseName(single.name)}${single.name.slice(single.name.lastIndexOf('.'))}`, blob: single.blob }}
+                    currentSlug={tool.slug}
+                    currentName={tool.name}
+                  />
                 </>
               ) : (
                 <>
