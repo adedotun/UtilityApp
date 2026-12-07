@@ -164,7 +164,7 @@ export const TOOLS: ToolDef[] = [
   { slug: 'scrub-pdf', name: 'Scrub PDF', category: 'security', icon: Broom, outcome: 'Remove metadata, attached files and JavaScript from a PDF, with a report of what was taken out.', accept: ['application/pdf'], multiple: true, batch: true, phase: 5 },
 
   // Optimise — Phase 3
-  { slug: 'compress-pdf', name: 'Compress PDF', category: 'optimise', icon: FilePdf, outcome: 'Shrink a PDF for email, with the before and after size shown.', accept: ['application/pdf'], multiple: true, batch: true, phase: 3 },
+  { slug: 'compress-pdf', name: 'Compress PDF', category: 'optimise', icon: FilePdf, outcome: 'Shrink a PDF to a preset level or a target size you set, with the before and after size shown.', accept: ['application/pdf'], multiple: true, batch: true, phase: 3 },
   { slug: 'repair-pdf', name: 'Repair PDF', category: 'optimise', icon: FirstAid, outcome: 'Rewrite a damaged PDF into a clean file. Missing content cannot be brought back.', accept: ['application/pdf'], multiple: true, batch: true, phase: 5 },
   { slug: 'grayscale-pdf', name: 'Grayscale PDF', category: 'optimise', icon: CircleHalf, outcome: 'Turn every page black and white. Pages become images, so text stops being selectable.', accept: ['application/pdf'], multiple: true, batch: true, phase: 5 },
   { slug: 'prepare-to-share', name: 'Prepare to share', category: 'optimise', icon: ShareNetwork, outcome: 'Scrub hidden data, then compress, in one pass — with a report of what was removed and the size saved.', accept: ['application/pdf'], multiple: false, phase: 5 },
