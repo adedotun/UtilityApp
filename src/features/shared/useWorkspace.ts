@@ -3,6 +3,7 @@ import { countPages } from '../../lib/pdf'
 import { uid, validateFile } from '../../lib/files'
 import { toast } from '../../lib/toast'
 import { runBatch as runBatchEngine, type BatchSuccess } from './batch'
+import { moveToIndex } from './reorder'
 
 export interface WorkspaceFile {
   id: string
@@ -81,6 +82,15 @@ export function useWorkspace(accept: string[], multiple: boolean) {
       const [item] = copy.splice(idx, 1)
       copy.splice(next, 0, item)
       return copy
+    })
+  }, [])
+
+  /** Drag reorder: land the file at an absolute index (the arrows keep using moveFile). */
+  const moveFileTo = useCallback((id: string, toIndex: number) => {
+    setFiles((prev) => {
+      const idx = prev.findIndex((f) => f.id === id)
+      if (idx < 0) return prev
+      return moveToIndex(prev, idx, toIndex)
     })
   }, [])
 
@@ -173,5 +183,5 @@ export function useWorkspace(accept: string[], multiple: boolean) {
     }
   }, [files])
 
-  return { files, addFiles, removeFile, moveFile, reset, status, progress, outputs, setOutputs, jobError, run, cancel, batchItems, runBatch }
+  return { files, addFiles, removeFile, moveFile, moveFileTo, reset, status, progress, outputs, setOutputs, jobError, run, cancel, batchItems, runBatch }
 }

@@ -84,7 +84,7 @@ export default function ToolWorkspace({ tool, actionLabel, canRun, onProcess, ba
         <h2 className="heading-5">Step 1 · Add files</h2>
         <div className="mt-4 flex flex-col gap-4">
           <Dropzone accept={tool.accept} multiple={tool.multiple} onFiles={(f) => void ws.addFiles(f)} label={`Add files for ${tool.name}`} />
-          <FileList files={ws.files} reorderable={reorderable && ws.files.length > 1} onRemove={ws.removeFile} onMove={ws.moveFile} />
+          <FileList files={ws.files} reorderable={reorderable && ws.files.length > 1} onRemove={ws.removeFile} onMove={ws.moveFile} onMoveTo={ws.moveFileTo} />
         </div>
       </section>
 
