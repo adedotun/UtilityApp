@@ -56,11 +56,12 @@ function ocrAssetsPlugin(): Plugin {
 const pdfjsDir = join(rootDir, 'node_modules/pdfjs-dist')
 
 /**
- * PDF.js loads its CMap tables and standard-font files from directories at
- * runtime to render PDFs whose fonts are not embedded (see src/lib/pdfjs.ts).
- * Like the OCR assets, both directories are served from the app's own
- * node_modules in dev and copied into dist at build time, so /cmaps and
- * /standard_fonts are always same-origin, local files — never a CDN.
+ * PDF.js loads its CMap tables, standard-font files and WebAssembly image
+ * decoders (JBIG2, JPEG2000) from directories at runtime — see
+ * src/lib/pdfjs.ts for why each is required. Like the OCR assets, all
+ * three directories are served from the app's own node_modules in dev and
+ * copied into dist at build time, so /cmaps, /standard_fonts and /wasm
+ * are always same-origin, local files — never a CDN.
  */
 function pdfjsAssetsPlugin(): Plugin {
   let outDir = join(rootDir, 'dist')
@@ -79,10 +80,12 @@ function pdfjsAssetsPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use('/cmaps', serveFrom(join(pdfjsDir, 'cmaps')) as never)
       server.middlewares.use('/standard_fonts', serveFrom(join(pdfjsDir, 'standard_fonts')) as never)
+      server.middlewares.use('/wasm', serveFrom(join(pdfjsDir, 'wasm')) as never)
     },
     closeBundle() {
       cpSync(join(pdfjsDir, 'cmaps'), join(outDir, 'cmaps'), { recursive: true })
       cpSync(join(pdfjsDir, 'standard_fonts'), join(outDir, 'standard_fonts'), { recursive: true })
+      cpSync(join(pdfjsDir, 'wasm'), join(outDir, 'wasm'), { recursive: true })
     },
   }
 }
@@ -121,19 +124,21 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // PDF engines and the qpdf wasm are large; cache them on first use per tool instead of precaching.
         // The same applies to the OCR assets: tesseract core builds, the worker script and the language data.
-        globIgnores: ['**/pdfjs-*.js', '**/pdf.worker-*.js', '**/qpdf-*.wasm', '**/es-*.js', '**/tess-core/**', '**/tess-data/**', '**/worker.min-*.js', '**/xlsx-*.js', '**/pptxgen.es-*.js', '**/heic2any-*.js', '**/full.esm-*.js', '**/dist-*.js', '**/jsQR-*.js', '**/cmaps/**', '**/standard_fonts/**'],
+        globIgnores: ['**/pdfjs-*.js', '**/pdf.worker-*.js', '**/qpdf-*.wasm', '**/es-*.js', '**/tess-core/**', '**/tess-data/**', '**/worker.min-*.js', '**/xlsx-*.js', '**/pptxgen.es-*.js', '**/heic2any-*.js', '**/full.esm-*.js', '**/dist-*.js', '**/jsQR-*.js', '**/cmaps/**', '**/standard_fonts/**', '**/wasm/**'],
         runtimeCaching: [
           {
             urlPattern: /\.(?:wasm)$/,
             handler: 'CacheFirst',
-            options: { cacheName: 'pdf-tweaks-wasm', expiration: { maxEntries: 4 } },
+            options: { cacheName: 'pdf-tweaks-wasm', expiration: { maxEntries: 10 } },
           },
           {
-            // PDF.js font data (CMaps and standard fonts) is fetched on demand, per document;
-            // cache it on first use so repeat renders and offline use keep working.
-            urlPattern: /\/(?:cmaps|standard_fonts)\//,
+            // PDF.js data files (CMaps, standard fonts, and the wasm decoder
+            // directory's script fallbacks) are fetched on demand, per
+            // document; cache them on first use so repeat renders and
+            // offline use keep working.
+            urlPattern: /\/(?:cmaps|standard_fonts|wasm)\//,
             handler: 'CacheFirst',
-            options: { cacheName: 'pdf-tweaks-pdfjs-fonts', expiration: { maxEntries: 260 } },
+            options: { cacheName: 'pdf-tweaks-pdfjs-fonts', expiration: { maxEntries: 280 } },
           },
           {
             // SheetJS and pptxgenjs are large single-tool chunks (Wave 3a); cache on first use, like the engines above.

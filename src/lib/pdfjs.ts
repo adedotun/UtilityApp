@@ -9,25 +9,33 @@ export { pdfjsLib }
 export type PdfDocProxy = Awaited<ReturnType<typeof pdfjsLib.getDocument>['promise']>
 
 /**
- * PDF.js can only draw or decode text for fonts it can reach. A PDF that
- * embeds its fonts is fine, but a PDF that merely references a font by name —
- * the standard Helvetica/Times/Courier family, or a CID-encoded font — needs
- * PDF.js's own data files: the standard-font substitutes and the CMap tables.
- * Both ship with the app (vite.config.ts serves them in dev and copies them
- * into dist), and every getDocument call must point at them through
- * pdfDocParams, or pages using non-embedded fonts render blank.
+ * PDF.js can only draw or decode content with data files it can reach:
+ *
+ * - Fonts. A PDF that embeds its fonts is fine, but one that merely
+ *   references a font by name — the standard Helvetica/Times/Courier
+ *   family, or a CID-encoded font — needs the standard-font substitutes
+ *   and the CMap tables, or its pages render blank.
+ * - Images. Scanned pages are usually stored as JBIG2 or JPEG2000 (JPX)
+ *   images, which PDF.js decodes with WebAssembly modules. Without the
+ *   wasm directory those images silently fail to decode and the page
+ *   renders blank even though the file is fine — the classic shape of a
+ *   bank or government scan.
+ *
+ * All three directories ship with the app (vite.config.ts serves them in
+ * dev and copies them into dist), and every getDocument call must point
+ * at them through pdfDocParams.
  */
-function fontDataParams(): { cMapUrl: string; cMapPacked: boolean; standardFontDataUrl: string } {
+function assetParams(): { cMapUrl: string; cMapPacked: boolean; standardFontDataUrl: string; wasmUrl: string } {
   const proc = (globalThis as { process?: { versions?: { node?: string }; cwd?: () => string } }).process
   if (proc?.versions?.node && proc.cwd) {
     // Under Vitest/Node the locations are plain filesystem paths into the package.
     const base = `${proc.cwd()}/node_modules/pdfjs-dist`
-    return { cMapUrl: `${base}/cmaps/`, cMapPacked: true, standardFontDataUrl: `${base}/standard_fonts/` }
+    return { cMapUrl: `${base}/cmaps/`, cMapPacked: true, standardFontDataUrl: `${base}/standard_fonts/`, wasmUrl: `${base}/wasm/` }
   }
-  return { cMapUrl: '/cmaps/', cMapPacked: true, standardFontDataUrl: '/standard_fonts/' }
+  return { cMapUrl: '/cmaps/', cMapPacked: true, standardFontDataUrl: '/standard_fonts/', wasmUrl: '/wasm/' }
 }
 
-/** getDocument parameters with the bundled font data wired in. Use for every PDF.js load. */
+/** getDocument parameters with the bundled PDF.js data files wired in. Use for every PDF.js load. */
 export function pdfDocParams(data: ArrayBuffer | Uint8Array) {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data.slice(0))
   // useSystemFonts is off so rendering never depends on which fonts a
@@ -35,7 +43,7 @@ export function pdfDocParams(data: ArrayBuffer | Uint8Array) {
   // everywhere, so the same PDF renders the same way on every machine —
   // and a missing font-data bundle fails loudly instead of being masked
   // by a local font fallback on some machines only.
-  return { data: bytes, useSystemFonts: false, ...fontDataParams() }
+  return { data: bytes, useSystemFonts: false, ...assetParams() }
 }
 
 export async function loadPdfJs(data: ArrayBuffer): Promise<PdfDocProxy> {

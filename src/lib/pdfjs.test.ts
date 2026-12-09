@@ -69,3 +69,13 @@ describe('pdfDocParams font data', () => {
     expect(text).toBe('AB')
   })
 })
+
+describe('pdfDocParams image decoders', () => {
+  it('points PDF.js at the bundled wasm directory', () => {
+    // JBIG2 and JPEG2000 images — the encodings scanned documents use —
+    // decode through WebAssembly modules loaded from this URL. Without it
+    // they fail silently and scanned pages render blank.
+    const params = pdfDocParams(new Uint8Array([1, 2, 3]))
+    expect(params.wasmUrl.endsWith('/wasm/')).toBe(true)
+  })
+})

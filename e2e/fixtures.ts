@@ -28,6 +28,10 @@ export const PHOTO = join(FIXTURE_DIR, 'photo.jpg')
 export const XFA = join(FIXTURE_DIR, 'xfa.pdf')
 export const APPEARANCE = join(FIXTURE_DIR, 'appearance.pdf')
 export const ATRISK = join(FIXTURE_DIR, 'atrisk.pdf')
+export const JPX = join(FIXTURE_DIR, 'jpx.pdf')
+
+/** jpx.pdf — one image-only page whose image is JPEG2000-encoded (see below). */
+export const JPX_WIDTH = 200
 
 /** appearance.pdf — one page whose only content is a filled form field (see below). */
 export const APPEARANCE_WIDTH = 500
@@ -161,6 +165,7 @@ export async function generateFixtures(): Promise<void> {
   writeFileSync(XFA, await xfaPdf())
   writeFileSync(APPEARANCE, await appearancePdf())
   writeFileSync(ATRISK, await atriskPdf())
+  writeFileSync(JPX, await jpxPdf())
 }
 
 /**
@@ -199,6 +204,78 @@ async function atriskPdf(): Promise<Uint8Array> {
   return reloaded.save()
 }
 
+/**
+ * A lossless JPEG2000 file (200×100, black bars on white), made once with
+ * Pillow and kept here as base64 — the suite generates everything else
+ * from code, but no JPEG2000 encoder is available to it at run time.
+ */
+const JP2_B64 = `
+AAAADGpQICANCocKAAAAFGZ0eXBqcDIgAAAAAGpwMiAAAAAtanAyaAAAABZpaGRyAAAAZAAAAMgAAwcHAAAAAAAPY29scgEAAAAAABAAAAvqanAyY/9P/1EA
+LwAAAAAAyAAAAGQAAAAAAAAAAAAAAMgAAABkAAAAAAAAAAAAAwcBAQcBAQcBAf9SAAwAAAABAAUEBAAB/1wAE0BASEhQSEhQSEhQSEhQSEhQ/2QAJQABQ3Jl
+YXRlZCBieSBPcGVuSlBFRyB2ZXJzaW9uIDIuNS4w/5AACgAAAAALYwAB/5PfgRAOk2Q/AxrgeoCbMFpwkN4vQiBuMua6S6zxds67xKbemBk/34EQDpNkPwMa
+4HqAmzBacJDeL0IgbjLmukus8XbOu8Sm3pgZP9+BEA6TZD8DGuB6gJswWnCQ3i9CIG4y5rpLrPF2zrvEpt6YGT/PwEZ+AtD7Q0AqOm6vrJUDfiighAuP8Y4Z
+jw+zO5IMHxNv68+nDDsnL6FTjyz0TR8HqJtn3jWoj0Ur89l/z8BGfgLQ+0NAKjpur6yVA34ooIQLj/GOGY8PszuSDB8Tb+vPpww7Jy+hU48s9E0fB6ibZ941
+qI9FK/PZf8/ARn4C0PtDQCo6bq+slQN+KKCEC4/xjhmPD7M7kgwfE2/rz6cMOycvoVOPLPRNHweom2feNaiPRSvz2X/PwGr8ziPwGRhwQZ4/Z9CHfLAb9n/S
+lzNEh7AvsP8aXzhCcA2BcugLtiKrgIgQw+BjZzai3aFHebyjRSKkVX4u/XoiMuq2D42WIPUO3sKhxdLsHLK0kNW2gj9hIfYdokFuex95Y7MRud299JONoiBY
+G91Pz8Bq/M4j8BkYcEGeP2fQh3ywG/Z/0pczRIewL7D/Gl84QnANgXLoC7Yiq4CIEMPgY2c2ot2hR3m8o0UipFV+Lv16IjLqtg+NliD1Dt7CocXS7ByytJDV
+toI/YSH2HaJBbnsfeWOzEbndvfSTjaIgWBvdT8/AavzOI/AZGHBBnj9n0Id8sBv2f9KXM0SHsC+w/xpfOEJwDYFy6Au2IquAiBDD4GNnNqLdoUd5vKNFIqRV
+fi79eiIy6rYPjZYg9Q7ewqHF0uwcsrSQ1baCP2Eh9h2iQW57H3ljsxG53b30k42iIFgb3U/H2mk/Bag+ofCG87bts68ktEUjJsXSoUwu3n/Eu/J8RIZ3fpvx
+oyKQPL17WFSkXQ0QKUzYg8PVikmxcMnfJL2q+U44eDgb6hlxT7oG2lojWZd8GmNNAkFoSbbbbT8c3ZCCZcNXQAAFuR0sNtttts8CtM2KSG1hYAQAAAAAGEhL
+DIVssYvM9uf6GyMMlWSKefK3qNttt24/H7hdusF3cfxJ7GGP/eHPzcOsYuN8nM/E/o41XYouBcfaaT8FqD6h8Ibztu2zryS0RSMmxdKhTC7ef8S78nxEhnd+
+m/GjIpA8vXtYVKRdDRApTNiDw9WKSbFwyd8kvar5Tjh4OBvqGXFPugbaWiNZl3waY00CQWhJttttPxzdkIJlw1dAAAW5HSw22222zwK0zYpIbWFgBAAAAAAY
+SEsMhWyxi8z25/obIwyVZIp58reo2223bj8fuF26wXdx/EnsYY/94c/Nw6xi43ycz8T+jjVdii4Fx9ppPwWoPqHwhvO27bOvJLRFIybF0qFMLt5/xLvyfESG
+d36b8aMikDy9e1hUpF0NEClM2IPD1YpJsXDJ3yS9qvlOOHg4G+oZcU+6BtpaI1mXfBpjTQJBaEm2220/HN2QgmXDV0AABbkdLDbbbbbPArTNikhtYWAEAAAA
+ABhISwyFbLGLzPbn+hsjDJVkinnyt6jbbbduPx+4XbrBd3H8Sexhj/3hz83DrGLjfJzPxP6ONV2KLgXPwNp+Fsw+0oCkEp91DJgRL1y2o5gjIMeCcjryhsxl
+PScBQMJB3QVvDGcEyzgmEu+6cgRSyAjA7Bxf0XxFfX+mTMS2Nfae3upERwpHF8k6EQqQvQJEbaYwkJSr9RGIkE/jawCHigOkjN/nW1sGwlDyOCu9GSoAAAAA
+AAF8bKKCqPJYdw7fU6k6kuHxqH//f/9//4AuxI86AQsAAAAAAAAACTqBqJQAAAAAAAAHHkcrdMzMzMzMzMzMzMzMzMzMzMzbO7GMQagW4U8SoAAAAAAAA2FB
+KoAAAAAAAADfzA9H/3//f/9//3//f/9//3//f/9xJ2lclQAAAAAAAAD2g9AAAAAAAAAACdZy/3//f/9//3//f/9//4AHpDzPtj9jzHAiU2NwwhEkh5K6Aosb
+t5uTUIcXiaVdIlxxKNgMMFv7r8/A2n4WzD7SgKQSn3UMmBEvXLajmCMgx4JyOvKGzGU9JwFAwkHdBW8MZwTLOCYS77pyBFLICMDsHF/RfEV9f6ZMxLY19p7e
+6kRHCkcXyToRCpC9AkRtpjCQlKv1EYiQT+NrAIeKA6SM3+dbWwbCUPI4K70ZKgAAAAAAAXxsooKo8lh3Dt9TqTqS4fGof/9//3//gC7EjzoBCwAAAAAAAAAJ
+OoGolAAAAAAAAAceRyt0zMzMzMzMzMzMzMzMzMzMzNs7sYxBqBbhTxKgAAAAAAADYUEqgAAAAAAAAN/MD0f/f/9//3//f/9//3//f/9//3EnaVyVAAAAAAAA
+APaD0AAAAAAAAAAJ1nL/f/9//3//f/9//3//gAekPM+2P2PMcCJTY3DCESSHkroCixu3m5NQhxeJpV0iXHEo2AwwW/uvz8DafhbMPtKApBKfdQyYES9ctqOY
+IyDHgnI68obMZT0nAUDCQd0FbwxnBMs4JhLvunIEUsgIwOwcX9F8RX1/pkzEtjX2nt7qREcKRxfJOhEKkL0CRG2mMJCUq/URiJBP42sAh4oDpIzf51tbBsJQ
+8jgrvRkqAAAAAAABfGyigqjyWHcO31OpOpLh8ah//3//f/+ALsSPOgELAAAAAAAAAAk6gaiUAAAAAAAABx5HK3TMzMzMzMzMzMzMzMzMzMzM2zuxjEGoFuFP
+EqAAAAAAAANhQSqAAAAAAAAA38wPR/9//3//f/9//3//f/9//3//cSdpXJUAAAAAAAAA9oPQAAAAAAAAAAnWcv9//3//f/9//3//f/+AB6Q8z7Y/Y8xwIlNj
+cMIRJIeSugKLG7ebk1CHF4mlXSJccSjYDDBb+6/n8BP+Ann8GL+Cdh+0L/aFAOAGiAtXvnFxIaQcxPuCF0aY2X/ONeArk9MsQ6lb1QJ44Y6c8xNg9NAqE7/6
+AM0IEix3y25ADjQAAMJCX762e9gzHyAAAwkHuEygpgAAwkIVsCK6+AMJCC7eLQoAAAwkJCFRQwkISF1BpgAAwkJGchDCQhIXUGmAADCQlGtwYSEJC6g0wAAY
+SEfssMhNqc2lN6zL46QItOgV6IBhIS/82ZWlO/3yAYRmuF38gDCNOq5NnohgvXgAGEYexRY8wjkHgAwkGVQY8wjkHgAwkEpkx5hHIPABhH/gDSsbuN/boA//
+f85QXzD+mazBB8/n8BP+Ann8GL+Cdh+0L/aFAOAGiAtXvnFxIaQcxPuCF0aY2X/ONeArk9MsQ6lb1QJ44Y6c8xNg9NAqE7/6AM0IEix3y25ADjQAAMJCX762
+e9gzHyAAAwkHuEygpgAAwkIVsCK6+AMJCC7eLQoAAAwkJCFRQwkISF1BpgAAwkJGchDCQhIXUGmAADCQlGtwYSEJC6g0wAAYSEfssMhNqc2lN6zL46QItOgV
+6IBhIS/82ZWlO/3yAYRmuF38gDCNOq5NnohgvXgAGEYexRY8wjkHgAwkGVQY8wjkHgAwkEpkx5hHIPABhH/gDSsbuN/boA//f85QXzD+mazBB8/n8BP+Ann8
+GL+Cdh+0L/aFAOAGiAtXvnFxIaQcxPuCF0aY2X/ONeArk9MsQ6lb1QJ44Y6c8xNg9NAqE7/6AM0IEix3y25ADjQAAMJCX762e9gzHyAAAwkHuEygpgAAwkIV
+sCK6+AMJCC7eLQoAAAwkJCFRQwkISF1BpgAAwkJGchDCQhIXUGmAADCQlGtwYSEJC6g0wAAYSEfssMhNqc2lN6zL46QItOgV6IBhIS/82ZWlO/3yAYRmuF38
+gDCNOq5NnohgvXgAGEYexRY8wjkHgAwkGVQY8wjkHgAwkEpkx5hHIPABhH/gDSsbuN/boA//f85QXzD+mazBB8//2Q==`
+
+/**
+ * One image-only page whose picture is stored with JPXDecode (JPEG2000) —
+ * one of the two encodings real-world scans use (the other is JBIG2).
+ * PDF.js decodes it with its WebAssembly OpenJPEG module; without the
+ * bundled wasm directory the page renders blank, which is exactly the
+ * failure this fixture exists to catch.
+ */
+async function jpxPdf(): Promise<Uint8Array> {
+  const jp2 = new Uint8Array(Buffer.from(JP2_B64.replace(/\s/g, ''), 'base64'))
+  const doc = await PDFDocument.create()
+  const ctx = doc.context
+  const image = ctx.stream(jp2)
+  image.dict.set(PDFName.of('Type'), PDFName.of('XObject'))
+  image.dict.set(PDFName.of('Subtype'), PDFName.of('Image'))
+  image.dict.set(PDFName.of('Width'), ctx.obj(JPX_WIDTH))
+  image.dict.set(PDFName.of('Height'), ctx.obj(100))
+  image.dict.set(PDFName.of('ColorSpace'), PDFName.of('DeviceRGB'))
+  image.dict.set(PDFName.of('BitsPerComponent'), ctx.obj(8))
+  image.dict.set(PDFName.of('Filter'), PDFName.of('JPXDecode'))
+  const page = doc.addPage([JPX_WIDTH, 100])
+  const contents = ctx.flateStream(`q ${JPX_WIDTH} 0 0 100 0 0 cm /Im1 Do Q`)
+  page.node.set(PDFName.of('Contents'), ctx.register(contents))
+  const xobjects = PDFDict.withContext(ctx)
+  xobjects.set(PDFName.of('Im1'), ctx.register(image))
+  const resources = PDFDict.withContext(ctx)
+  resources.set(PDFName.of('XObject'), xobjects)
+  page.node.set(PDFName.of('Resources'), resources)
+  return doc.save()
+}
+
 /** Sanity-check the generated fixtures so a broken generator fails the run loudly, not mysteriously inside a spec. */
 export async function verifyFixtures(): Promise<void> {
   const { readFileSync } = await import('node:fs')
@@ -217,4 +294,12 @@ export async function verifyFixtures(): Promise<void> {
   if (appearance.getForm().getTextField('note').getText() !== APPEARANCE_TEXT) throw new Error('appearance.pdf should carry its filled field')
   const atrisk = await PDFDocument.load(readFileSync(ATRISK))
   if (atrisk.getPageCount() !== 1) throw new Error('atrisk.pdf should have 1 page')
+  const jpx = await PDFDocument.load(readFileSync(JPX))
+  const jpxResources = jpx.getPage(0).node.Resources()
+  const jpxXObjects = jpx.context.lookup(jpxResources?.get(PDFName.of('XObject')))
+  const jpxImage = jpxXObjects instanceof PDFDict ? jpx.context.lookup(jpxXObjects.get(PDFName.of('Im1'))) : undefined
+  // The image is a stream object; its dictionary rides on its .dict.
+  const jpxDict = (jpxImage as { dict?: PDFDict } | undefined)?.dict
+  const jpxFilter = jpxDict?.get(PDFName.of('Filter'))?.toString()
+  if (jpx.getPageCount() !== 1 || jpxFilter !== '/JPXDecode') throw new Error(`jpx.pdf should carry one JPXDecode image, got filter ${jpxFilter}`)
 }
